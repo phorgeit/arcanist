@@ -26,7 +26,7 @@ from mercurial import (
 _ = i18n._
 cmdtable = {}
 
-# Older veresions of Mercurial (~4.7) moved the command function and the
+# Older versions of Mercurial (~4.7) moved the command function and the
 # remoteopts object to different modules. Using try/except here to attempt
 # allowing this module to load properly, despite whether individual commands
 # will work properly on older versions of Mercurial or not.
@@ -184,6 +184,37 @@ def lsmarkers(ui, repo, source=None, **opts):
 
   return 0
 
+def branch_markers(repo, current_name, active_node, all_heads,
+                   branch_name, branch_heads, tip_node, is_closed):
+  markers = []
+  for head_node in branch_heads:
+    is_active = False
+    if branch_name == current_name:
+      if head_node == active_node:
+        is_active = True
+
+    is_tip = (head_node == tip_node)
+
+    if is_closed:
+      head_closed = True
+    else:
+      head_closed = bool(head_node not in all_heads)
+
+    description = repo[head_node].description()
+
+    markers.append({
+      'type': 'branch',
+      'name': branch_name,
+      'node': node.hex(head_node),
+      'isActive': is_active,
+      'isClosed': head_closed,
+      'isTip': is_tip,
+      'description': description,
+    })
+
+    return markers
+
+
 def localmarkers(ui, repo):
   markers = []
 
@@ -191,33 +222,23 @@ def localmarkers(ui, repo):
   all_heads = set(repo.heads())
   current_name = repo.dirstate.branch()
 
-  branch_list = repo.branchmap().iterbranches()
-  for branch_name, branch_heads, tip_node, is_closed in branch_list:
-    for head_node in branch_heads:
-
-      is_active = False
-      if branch_name == current_name:
-        if head_node == active_node:
-          is_active = True
-
-      is_tip = (head_node == tip_node)
-
-      if is_closed:
-        head_closed = True
-      else:
-        head_closed = bool(head_node not in all_heads)
-
-      description = repo[head_node].description()
-
-      markers.append({
-        'type': 'branch',
-        'name': branch_name,
-        'node': node.hex(head_node),
-        'isActive': is_active,
-        'isClosed': head_closed,
-        'isTip': is_tip,
-        'description': description,
-      })
+  branchmap = repo.branchmap()
+  if hasattr(branchmap, "iterbranches"):
+    # Mercurial version <7.2
+    branch_list = repo.branchmap().iterbranches()
+    for branch_name, branch_heads, tip_node, is_closed in branch_list:
+        markers.extend(
+          branch_markers(repo, current_name, active_node, all_heads,
+                         branch_name, branch_heads, tip_node, is_closed))
+  else:
+    # Mercurial version 7.2>=
+    for branch_name in branchmap:
+      branch_heads = branchmap.branchheads(branch_name, closed=True)
+      tip_node = branchmap.branchtip(branch_name)
+      is_closed = not branchmap.branchheads(branch_name, closed=False)
+      markers.extend(
+        branch_markers(repo, current_name, active_node, all_heads,
+                       branch_name, branch_heads, tip_node, is_closed))
 
   bookmarks = repo._bookmarks
   active_bookmark = repo._activebookmark
