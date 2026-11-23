@@ -390,7 +390,10 @@ abstract class ArcanistLinter extends Phobject {
     $path = Filesystem::resolvePath($message->getPath(), $root);
     $message->setPath(Filesystem::readablePath($path, $root));
 
-    $this->messages[] = $message;
+    if (Filesystem::isDescendant($path, $root)) {
+      $this->messages[] = $message;
+    }
+
     return $message;
   }
 
