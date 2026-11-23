@@ -2038,6 +2038,16 @@ function phutil_partition(array $map) {
   return $partitions;
 }
 
+/**
+ * Behaves like PHP's preg_match() returning match results, but throws a
+ * PhutilRegexException when PHP's preg_match() returns false.
+ *
+ * @param string $pattern The pattern to search for, as a string
+ * @param string $subject The input string
+ * @param int $flags
+ * @param int $offset
+ * @return array<string> Matches
+ */
 function phutil_preg_match(
   $pattern,
   $subject,
@@ -2061,6 +2071,16 @@ function phutil_preg_match(
   return $matches;
 }
 
+/**
+ * Behaves like PHP's preg_match_all() returning match results, but throws a
+ * PhutilRegexException when PHP's preg_match_all() returns false or null.
+ *
+ * @param string $pattern The pattern to search for, as a string
+ * @param string $subject The input string
+ * @param int $flags
+ * @param int $offset
+ * @return array<string> Matches
+ */
 function phutil_preg_match_all(
   $pattern,
   $subject,
@@ -2084,6 +2104,19 @@ function phutil_preg_match_all(
   return $matches;
 }
 
+/**
+ * Behaves like PHP's preg_replace_callback() returning the replacement result,
+ * but throws a PhutilRegexException when preg_replace_callback() returns false
+ * or null.
+ *
+ * @param string|array<string> $pattern The pattern(s) to search for
+ * @param callable $callback The input string
+ * @param string|array $subject The string or an array with strings to search
+ *   and replace
+ * @param int $limit
+ * @param int|null &$count
+ * @return Replacement result
+ */
 function phutil_preg_replace_callback(
    $pattern,
    $callback,
@@ -2113,6 +2146,12 @@ function phutil_preg_replace_callback(
   return $result;
 }
 
+/**
+ * @param string $function Function name
+ * @param array<mixed> $argv Function parameters
+ * @return never
+ * @throws PhutilRegexException
+ */
 function phutil_raise_preg_exception($function, array $argv) {
   $trap = new PhutilErrorTrap();
 
@@ -2144,13 +2183,14 @@ function phutil_raise_preg_exception($function, array $argv) {
     $function,
     $pattern_display);
 
-  if (strlen($error_message)) {
+  if (phutil_nonempty_string($error_message)) {
     $message[] = pht(
       'Regular expression engine emitted message: %s',
       $error_message);
   }
 
-  // TODO move to preg_last_error_msg in T16903.
+  // TODO: Move to preg_last_error_msg() in T16903 after requiring PHP 8.0
+  // TODO: See also proposed https://wiki.php.net/rfc/preg_throw_on_error
 
   if ($preg_last_error !== PREG_NO_ERROR) {
     $last_error_messages = array(
