@@ -306,6 +306,27 @@ final class ArcanistGitAPI extends ArcanistRepositoryAPI {
     if ($working_copy) {
       $default_relative = $working_copy->getProjectConfig(
         'git.default-relative-commit');
+
+      if ($default_relative) {
+        echo phutil_console_format(
+          "<bg:red>** %s **</bg>\n\n",
+          pht('Deprecated configuration'));
+        echo phutil_console_wrap(
+          pht(
+            'This repository is using a deprecated configuration option `%s`.'.
+            'in `%s`.'.
+            "\n\n".
+            'This configuration should be replaced by more modern option '.
+            '`%s`. Future versions of %s will no longer read it. See "%s" for'.
+            'details.'.
+            "\n\n",
+            'git.default-relative-commit',
+            '.arcconfig',
+            'base',
+            PlatformSymbols::getPlatformClientName(),
+            'Arcanist User Guide: Commit Ranges'));
+      }
+
       $this->setBaseCommitExplanation(
         pht(
           "it is the merge-base of '%s' and HEAD, as specified in '%s' in ".
@@ -344,8 +365,6 @@ final class ArcanistGitAPI extends ArcanistRepositoryAPI {
 
     if (!$default_relative) {
 
-      // TODO: Remove the history lesson soon.
-
       echo phutil_console_format(
         "<bg:green>** %s **</bg>\n\n",
         pht('Select a Default Commit Range'));
@@ -354,24 +373,18 @@ final class ArcanistGitAPI extends ArcanistRepositoryAPI {
           "You're running a command which operates on a range of revisions ".
           "(usually, from some revision to HEAD) but have not specified the ".
           "revision that should determine the start of the range.\n\n".
-          "Previously, arc assumed you meant '%s' when you did not specify ".
-          "a start revision, but this behavior does not make much sense in ".
-          "most workflows outside of Facebook's historic %s workflow.\n\n".
-          "arc no longer assumes '%s'. You must specify a relative commit ".
-          "explicitly when you invoke a command (e.g., `%s`, not just `%s`) ".
-          "or select a default for this working copy.\n\nIn most cases, the ".
-          "best default is '%s'. You can also select '%s' to preserve the ".
-          "old behavior, or some other remote or branch. But you almost ".
-          "certainly want to select 'origin/master'.\n\n".
+
+          "You must specify a relative commit explicitly when you invoke a ".
+          "command (e.g., `%s`, not just `%s`) or select a default for this ".
+          "working copy.\n\nIn most cases, the best default is '%s' or '%s'.".
+          "\n\n".
+
           "(Technically: the merge-base of the selected revision and HEAD is ".
           "used to determine the start of the commit range.)",
-          'HEAD^',
-          'git-svn',
-          'HEAD^',
           'arc diff HEAD^',
           'arc diff',
           'origin/master',
-          'HEAD^'));
+          'origin/main'));
 
       $prompt = pht('What default do you want to use? [origin/master]');
       $default = phutil_console_prompt($prompt);
