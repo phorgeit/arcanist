@@ -3,7 +3,7 @@
 
 # Diviner
 /docs/
-/.divinercache/
+.divinercache/
 
 # libphutil
 /src/.phutil_module_cache

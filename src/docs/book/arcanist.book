@@ -3,81 +3,63 @@
   "title": "Arcanist Technical Documentation",
   "short": "Arcanist Tech Docs",
   "preface": "Technical documentation for developing Arcanist.",
-  "root": "../../../",
+  "root": "../article/",
   "uri.source":
     "https://we.phorge.it/diffusion/ARC/browse/master/%f$%l",
   "rules": {
-    "(\\.diviner$)": "DivinerArticleAtomizer",
-    "(\\.php$)": "DivinerPHPAtomizer"
+    "(\\.diviner$)": "DivinerArticleAtomizer"
   },
-  "exclude": [
-    "(^externals/)",
-    "(^resources/)",
-    "(^scripts/)",
-    "(^support/)"
-  ],
   "groups": {
     "overview": {
       "name": "arcanist Overview"
     },
     "conduit": {
-      "name": "Conduit",
-      "include": "(^src/conduit/)"
+      "name": "Conduit"
     },
     "console": {
-      "name": "Console",
-      "include": "(^src/console/)"
+      "name": "Console"
     },
     "error": {
-      "name": "Errors",
-      "include": "(^src/error/)"
+      "name": "Errors"
+    },
+    "exec": {
+      "name": "Command Execution"
     },
     "filesystem": {
-      "name": "Filesystem",
-      "include": "(^src/filesystem/)"
+      "name": "Filesystem"
     },
     "future": {
-      "name": "Futures",
-      "include": "(^src/future/)"
+      "name": "Futures"
     },
     "internationalization": {
-      "name": "Internationalization",
-      "include": "(^src/internationalization/)"
+      "name": "Internationalization"
     },
     "lexer": {
-      "name": "Lexers",
-      "include": "(^src/lexer/)"
+      "name": "Lexers"
     },
     "library": {
-      "name": "Library System",
-      "include": "(^src/moduleutils/)"
+      "name": "Library System"
     },
     "lint": {
-      "name": "Lint",
-      "include": "(^src/lint/)"
+      "name": "Lint"
     },
     "parser": {
-      "name": "Parsers",
-      "include": "(^src/parser/)"
+      "name": "Parsers"
     },
     "phage": {
-      "name": "Phage",
-      "include": "(^src/phage/)"
+      "name": "Phage"
     },
     "unit": {
-      "name": "Unit Testing",
-      "include": "(^src/unit/)"
+      "name": "Unit Testing"
     },
     "utf8": {
       "name": "Handling Unicode and UTF-8"
     },
     "util": {
-      "name": "Core Utilities",
-      "include": "(^src/utils/)"
+      "name": "Core Utilities"
     },
     "workflow": {
-      "name": "Workflows",
-      "include": "(^src/workflow/)"
+      "name": "Workflows"
     }
   }
 }
