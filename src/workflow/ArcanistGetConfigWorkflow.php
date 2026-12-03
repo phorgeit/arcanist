@@ -78,11 +78,17 @@ EOTEXT
 
       if ($verbose) {
         $help = $settings->getHelp($key);
+        $example = $settings->getExample($key);
         if (!$help) {
           // It's not a legacy-workflow-recognized config setting; check if
           // it's a toolset-recognized config setting before complaining
           $map = id(new ArcanistConfigurationEngine())->newConfigOptionsMap();
-          if (!isset($map[$key])) {
+
+          if (isset($map[$key])) {
+            $modern_settings = $map[$key];
+            $help = $modern_settings->getHelp();
+            $example = head($modern_settings->getExamples());
+          } else {
             $help = pht(
               '(This configuration value is not recognized by arc. It may '.
               'be misspelled or out of date.)');
@@ -94,8 +100,7 @@ EOTEXT
         $console->writeOut(
           "%s: %s\n\n",
           sprintf('% 20.20s', pht('Example Value')),
-          $settings->getExample($key));
-
+          $example);
       }
 
       $values = array();
@@ -106,7 +111,7 @@ EOTEXT
           // If we didn't find a value, look for a legacy value.
           $source_project = ArcanistConfigurationManager::CONFIG_SOURCE_PROJECT;
           if ($config_key === $source_project) {
-            $legacy_name = $settings->getLegacyName($key);
+            $legacy_name = $settings->getLegacyName($key) ?? '';
             if (array_key_exists($legacy_name, $config)) {
               $values[$config_key] = $config[$legacy_name];
             }
