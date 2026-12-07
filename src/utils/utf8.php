@@ -221,7 +221,7 @@ function phutil_is_utf8_slowly($string, $only_bmp = false) {
       }
       return false;
     } else if (!$only_bmp) {
-      if ($chr > 0xF0 && $chr <= 0xF4) {
+      if ($chr > 0xF0 && $chr < 0xF4) {
         ++$ii;
         if ($ii >= $len) {
           return false;
@@ -255,6 +255,30 @@ function phutil_is_utf8_slowly($string, $only_bmp = false) {
         // 0x80-0x90 are not minimal representations.
 
         if ($chr >= 0x90 && $chr <= 0xBF) {
+          ++$ii;
+          if ($ii >= $len) {
+            return false;
+          }
+          $chr = ord($string[$ii]);
+          if ($chr >= 0x80 && $chr <= 0xBF) {
+            ++$ii;
+            if ($ii >= $len) {
+              return false;
+            }
+            $chr = ord($string[$ii]);
+            if ($chr >= 0x80 && $chr <= 0xBF) {
+              continue;
+            }
+          }
+        }
+      } else if ($chr == 0xF4) {
+        ++$ii;
+        if ($ii >= $len) {
+          return false;
+        }
+        $chr = ord($string[$ii]);
+
+        if ($chr >= 0x80 && $chr <= 0x8F) {
           ++$ii;
           if ($ii >= $len) {
             return false;

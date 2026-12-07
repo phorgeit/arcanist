@@ -733,7 +733,14 @@ final class PhutilUTF8TestCase extends PhutilTestCase {
       "\xE2\x98" => array(
         false,
         false,
-        pht('Partial BMP cahracter.'),
+        pht('Partial BMP character.'),
+      ),
+
+      // For 0xF4 the second character was allowed to be > 0x8F.
+      "\xF4\xBF\xBF\xBF" => array(
+        false,
+        false,
+        pht('0xF4: second character > 0x8F.'),
       ),
     );
 
