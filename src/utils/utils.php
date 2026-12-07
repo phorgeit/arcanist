@@ -2039,14 +2039,39 @@ function phutil_partition(array $map) {
 }
 
 /**
- * Behaves like PHP's preg_match() returning match results, but throws a
- * PhutilRegexException when PHP's preg_match() returns false.
+ * Behaves like PHP's @{function:preg_match} returning match results, but throws
+ * a PhutilRegexException on error.
+ *
+ * Instead of:
+ *
+ *    COUNTEREXAMPLE
+ *    $matches = null;
+ *    if (preg_match($pattern, $subject, $matches)) {
+ *    ...
+ *
+ * Use:
+ *
+ *    $matches = phutil_preg_match($pattern, $subject));
+ *    if ($matches) {
+ *    ...
+ *
+ * Instead of:
+ *
+ *    COUNTEREXAMPLE
+ *    if (preg_match($pattern, $subject)) {
+ *    ...
+ *
+ * Use:
+ *
+ *    if (phutil_preg_match($pattern, $subject)) {
+ *    ...
  *
  * @param string $pattern The pattern to search for, as a string
  * @param string $subject The input string
  * @param int $flags
  * @param int $offset
- * @return array<string> Matches
+ * @return array<string> Array of results from preg_match. Empty array if
+ *   nothing matched.
  */
 function phutil_preg_match(
   $pattern,
@@ -2072,14 +2097,16 @@ function phutil_preg_match(
 }
 
 /**
- * Behaves like PHP's preg_match_all() returning match results, but throws a
- * PhutilRegexException when PHP's preg_match_all() returns false or null.
+ * Behaves like PHP's @{function:preg_match_all} returning match results, but
+ * throws a PhutilRegexException on error.
  *
  * @param string $pattern The pattern to search for, as a string
  * @param string $subject The input string
  * @param int $flags
  * @param int $offset
- * @return array<string> Matches
+ * @return array<array<string>> If nothing matched, returns empty array. If any
+ *   matches found, returns the `$matches` array as defined in preg_match_all(),
+ *   depending on `$flags`.
  */
 function phutil_preg_match_all(
   $pattern,
@@ -2101,21 +2128,25 @@ function phutil_preg_match_all(
       ));
   }
 
+  if ($result === 0) {
+    return array();
+  }
+
   return $matches;
 }
 
 /**
- * Behaves like PHP's preg_replace_callback() returning the replacement result,
- * but throws a PhutilRegexException when preg_replace_callback() returns false
- * or null.
+ * Behaves like PHP's @{function:preg_replace_callback} returning the
+ * replacement result, but throws a PhutilRegexException on error.
  *
+ * @template T of string|array<string>
  * @param string|array<string> $pattern The pattern(s) to search for
- * @param callable $callback The input string
- * @param string|array $subject The string or an array with strings to search
+ * @param callable $callback will be called for each match
+ * @param T $subject The string or an array with strings to search
  *   and replace
  * @param int $limit
  * @param int|null &$count
- * @return Replacement result
+ * @return (T is string ? string : string[])
  */
 function phutil_preg_replace_callback(
    $pattern,

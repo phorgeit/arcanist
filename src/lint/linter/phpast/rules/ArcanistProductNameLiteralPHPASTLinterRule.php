@@ -47,7 +47,7 @@ final class ArcanistProductNameLiteralPHPASTLinterRule
         ->evaluateSilently($identifier);
 
       $matches = phutil_preg_match_all($search_pattern, $literal_value);
-      if (!$matches[0]) {
+      if (!$matches) {
         return;
       }
 
