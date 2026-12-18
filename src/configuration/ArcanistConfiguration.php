@@ -1,26 +1,13 @@
 <?php
 
 /**
- * Runtime workflow configuration. In Arcanist, commands you type like
- * "arc diff" or "arc lint" are called "workflows". This class allows you to add
- * new workflows (and extend existing workflows) by subclassing it and then
- * pointing to your subclass in your project configuration.
+ * @deprecated This class is only relevant to non-toolsets workflows.
  *
- * When specified as the **arcanist_configuration** class in your project's
- * `.arcconfig`, your subclass will be instantiated (instead of this class)
- * and be able to handle all the method calls. In particular, you can:
- *
- *    - create, replace, or disable workflows by overriding `buildWorkflow()`
- *      and `buildAllWorkflows()`;
- *    - add additional steps before or after workflows run by overriding
- *      `willRunWorkflow()` or `didRunWorkflow()` or `didAbortWorkflow()`; and
- *    - add new flags to existing workflows by overriding
- *      `getCustomArgumentsForCommand()`.
- *
- * @concrete-extensible
+ * TOOLSETS
  */
-class ArcanistConfiguration extends Phobject {
+final class ArcanistConfiguration extends Phobject {
 
+  /** @return ArcanistWorkflow  */
   public function buildWorkflow($command) {
     if ($command == '--help') {
       // Special-case "arc --help" to behave like "arc help" instead of telling
@@ -37,38 +24,14 @@ class ArcanistConfiguration extends Phobject {
     return clone $workflow;
   }
 
-  public function buildAllWorkflows() {
+  private function buildAllWorkflows() {
     return id(new PhutilClassMapQuery())
       ->setAncestorClass(ArcanistWorkflow::class)
       ->setUniqueMethod('getWorkflowName')
       ->execute();
   }
 
-  final public function isValidWorkflow($workflow) {
-    return (bool)$this->buildWorkflow($workflow);
-  }
-
-  public function willRunWorkflow($command, ArcanistWorkflow $workflow): void {
-    // This is a hook.
-  }
-
-  public function didRunWorkflow(
-    $command,
-    ArcanistWorkflow $workflow,
-    $err): void {
-
-    // This is a hook.
-  }
-
-  public function didAbortWorkflow($command, $workflow, Exception $ex): void {
-    // This is a hook.
-  }
-
-  public function getCustomArgumentsForCommand($command) {
-    return array();
-  }
-
-  final public function selectWorkflow(
+  public function selectWorkflow(
     &$command,
     array &$args,
     ArcanistConfigurationManager $configuration_manager,

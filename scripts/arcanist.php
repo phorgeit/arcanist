@@ -487,11 +487,9 @@ try {
     }
   }
 
-  $config->willRunWorkflow($command, $workflow);
   $workflow->willRunWorkflow();
   try {
     $err = $workflow->run();
-    $config->didRunWorkflow($command, $workflow, $err);
   } finally {
     $workflow->finalize();
   }
@@ -507,10 +505,6 @@ try {
       "**%s** %s\n",
       pht('Usage Exception:'),
       rtrim($ex->getMessage())));
-  }
-
-  if ($config) {
-    $config->didAbortWorkflow($command, $workflow, $ex);
   }
 
   if ($config_trace_mode) {

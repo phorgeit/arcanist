@@ -661,6 +661,7 @@ abstract class ArcanistWorkflow extends Phobject {
   }
 
 
+  /** @task nontoolset */
   final public function setArcanistConfiguration(
     ArcanistConfiguration $arcanist_configuration) {
 
@@ -668,7 +669,11 @@ abstract class ArcanistWorkflow extends Phobject {
     return $this;
   }
 
-  final public function getArcanistConfiguration() {
+  /**
+   * @return ArcanistConfiguration
+   * @task nontoolset
+   */
+  private function getArcanistConfiguration() {
     return $this->arcanistConfiguration;
   }
 
@@ -776,15 +781,11 @@ abstract class ArcanistWorkflow extends Phobject {
     return $this->arguments->getArg($key);
   }
 
-  final public function getCompleteArgumentSpecification() {
-    $spec = $this->getArguments();
-    $arc_config = $this->getArcanistConfiguration();
-    $command = $this->getCommand();
-    $spec += $arc_config->getCustomArgumentsForCommand($command);
-
-    return $spec;
+  private function getCompleteArgumentSpecification() {
+    return $this->getArguments();
   }
 
+  /** @task nontoolset */
   final public function parseArguments(array $args) {
     $spec = $this->getCompleteArgumentSpecification();
 
