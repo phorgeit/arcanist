@@ -42,7 +42,6 @@ final class PhutilClassMapQuery extends Phobject {
   private $ancestorClass;
   private $expandMethod;
   private $filterMethod;
-  private $filterNull = false;
   private $uniqueMethod;
   private $sortMethod;
   private $continueOnFailure;
@@ -75,19 +74,24 @@ final class PhutilClassMapQuery extends Phobject {
    *
    * If you provide a method here, the map will be keyed with these values,
    * instead of with class names. Exceptions will be raised if entries are
-   * not unique.
+   * not unique. If the key provided is null, the instance will be excluded.
    *
    * You must provide a method here to use @{method:setExpandMethod}.
    *
    * @param string  $unique_method Name of the unique key method.
-   * @param bool    $filter_null (optional) If true, then classes which return
-   *                `null` will be filtered from the results.
+   * @param bool $filter_null Deprecated - ignored.
    * @return $this
    * @task config
    */
-  public function setUniqueMethod($unique_method, $filter_null = false) {
+  public function setUniqueMethod($unique_method, $filter_null = null) {
     $this->uniqueMethod = $unique_method;
-    $this->filterNull   = $filter_null;
+    if ($filter_null !== null) {
+      phlog(
+        pht(
+          'Parameter `%s` for `%s` is ignored (always true)',
+          $filter_null,
+          'setUniqueMethod'));
+    }
     return $this;
   }
 
@@ -262,7 +266,7 @@ final class PhutilClassMapQuery extends Phobject {
       foreach ($list as $object) {
         $key = call_user_func(array($object, $unique));
 
-        if ($key === null && $this->filterNull) {
+        if ($key === null) {
           continue;
         }
 
@@ -327,7 +331,6 @@ final class PhutilClassMapQuery extends Phobject {
     $parts = array(
       $this->ancestorClass,
       $this->uniqueMethod,
-      $this->filterNull,
       $this->expandMethod,
       $this->filterMethod,
       $this->sortMethod,

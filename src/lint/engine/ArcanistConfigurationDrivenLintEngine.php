@@ -143,7 +143,7 @@ final class ArcanistConfigurationDrivenLintEngine extends ArcanistLintEngine {
   private function loadAvailableLinters() {
     return id(new PhutilClassMapQuery())
       ->setAncestorClass(ArcanistLinter::class)
-      ->setUniqueMethod('getLinterConfigurationName', true)
+      ->setUniqueMethod('getLinterConfigurationName')
       ->execute();
   }
 

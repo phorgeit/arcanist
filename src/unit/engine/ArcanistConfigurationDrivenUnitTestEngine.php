@@ -181,7 +181,7 @@ final class ArcanistConfigurationDrivenUnitTestEngine
   private function loadAvailableTestEngines() {
     return id(new PhutilClassMapQuery())
       ->setAncestorClass(parent::class)
-      ->setUniqueMethod('getEngineConfigurationName', true)
+      ->setUniqueMethod('getEngineConfigurationName')
       ->execute();
   }
 
