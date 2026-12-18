@@ -259,6 +259,44 @@ try {
   $workflow->setWorkingDirectory($working_directory);
   $workflow->parseArguments($args);
 
+  $allowed_legacy_workflows = array(
+    'close-revision' => true,
+    'commit' => true,
+    'cover' => true,
+    'diff' => true,
+    'export' => true,
+    'get-config' => true,
+    'install-certificate' => true,
+    'lint' => true,
+    'linters' => true,
+    'list' => true,
+    'patch' => true,
+    'set-config' => true,
+    'tasks' => true,
+    'todo' => true,
+    'unit' => true,
+    'which' => true,
+  );
+
+  if (!idx($allowed_legacy_workflows, $workflow->getWorkflowName())) {
+    $body = phutil_console_wrap(
+      pht(
+        'The workflow `%s` is an using a deprecated mechanism. It should '.
+        'be updated to be using the modern "Toolsets" mechanism.'.
+        "\n".
+        'See %s for more information. '.
+        'Notify the maintainer of the `%s` workflow.' ,
+        $workflow->getWorkflowName(),
+        'https://we.phorge.it/T16412',
+        $workflow->getWorkflowName()),
+      4);
+    $console->writeErr(
+      tsprintf(
+      "    **<bg:yellow>%s</bg>**\n%B\n",
+      pht('Warning: Deprecated code'),
+      $body));
+  }
+
   // Write the command into the environment so that scripts (for example, local
   // Git commit hooks) can detect that they're being run via `arc` and change
   // their behaviors.
