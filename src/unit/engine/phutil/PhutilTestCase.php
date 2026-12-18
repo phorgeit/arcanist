@@ -669,9 +669,8 @@ abstract class PhutilTestCase extends Phobject {
                 'least one assertion.'));
           }
 
-        } catch (PhutilTestTerminatedException $ex) {
-          // Continue with the next test.
-        } catch (PhutilTestSkippedException $ex) {
+        } catch (
+            PhutilTestTerminatedException | PhutilTestSkippedException $ex) {
           // Continue with the next test.
         } catch (Throwable $ex) {
           $ex_class = get_class($ex);

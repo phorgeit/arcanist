@@ -15,7 +15,6 @@ final class PhutilLibraryMapBuilder extends Phobject {
 
   private $root;
   private $subprocessLimit = 8;
-  private $alternativeParser = false;
 
   private $fileSymbolMap;
   private $librarySymbolMap;
@@ -50,19 +49,6 @@ final class PhutilLibraryMapBuilder extends Phobject {
    */
   public function setSubprocessLimit($limit) {
     $this->subprocessLimit = $limit;
-    return $this;
-  }
-
-  /**
-   * Set if the alternative parser should be used.
-   *
-   * @param bool $alternative
-   * @return $this
-   *
-   * @task map
-   */
-  public function setAlternativeParser($alternative) {
-    $this->alternativeParser = $alternative;
     return $this;
   }
 
@@ -179,7 +165,7 @@ final class PhutilLibraryMapBuilder extends Phobject {
 
     try {
       $cache = Filesystem::readFile($cache_file);
-    } catch (Exception $ex) {
+    } catch (Throwable $ex) {
       $cache = null;
     }
 
@@ -242,31 +228,24 @@ final class PhutilLibraryMapBuilder extends Phobject {
    * file.
    *
    * @param  string  $file Relative path to the source file to analyze.
-   * @param  boolean $alternative_parser Use PHP-parser instead of XHPAST
    * @return Future  Analysis future.
    *
    * @task symbol
    */
-  private function buildSymbolAnalysisFuture($file, bool $alternative_parser) {
+  private function buildSymbolAnalysisFuture($file) {
     $absolute_file = $this->getPath($file);
     return self::newExtractSymbolsFuture(
       array(),
-      array($absolute_file),
-      $alternative_parser);
+      array($absolute_file));
   }
 
   private static function newExtractSymbolsFuture(
     array $flags,
-    array $paths,
-    bool $alternative_parser) {
+    array $paths) {
 
     $root = dirname(__FILE__).'/../../support/lib';
 
-    if ($alternative_parser) {
-      $bin = $root.'/extract-symbols-with-php-parser.php';
-    } else {
-      $bin = $root.'/extract-symbols.php';
-    }
+    $bin = $root.'/extract-symbols-with-php-parser.php';
 
     return new ExecFuture(
       'php -f %R -- --ugly %Ls -- %Ls',
@@ -275,11 +254,10 @@ final class PhutilLibraryMapBuilder extends Phobject {
       $paths);
   }
 
-  public static function newBuiltinMap(bool $alternative_parser) {
+  public static function newBuiltinMap() {
     $future = self::newExtractSymbolsFuture(
       array('--builtins'),
-      array(),
-      $alternative_parser);
+      array());
 
     list($json) = $future->resolvex();
 
@@ -458,23 +436,14 @@ EOPHP;
     // to remap libraries quickly by analyzing only changed files.
     $symbol_cache = $this->loadSymbolCache();
 
-    if ($this->alternativeParser) {
-      // If the PHP-Parser library is not up-to-date, build it now. Otherwise,
-      // `extract-symbols.php` will attempt to build the binary and will fail
-      // miserably because it will be trying to download the same library
-      // multiple times in parallel.
-      if (!PhutilPHPParserLibrary::isAvailable()) {
-        PhutilPHPParserLibrary::build();
-      }
-    } else {
-      // If the XHPAST binary is not up-to-date, build it now. Otherwise,
-      // `extract-symbols.php` will attempt to build the binary and will fail
-      // miserably because it will be trying to build the same file multiple
-      // times in parallel.
-      if (!PhutilXHPASTBinary::isAvailable()) {
-        PhutilXHPASTBinary::build();
-      }
+    // If the PHP-Parser library is not up-to-date, build it now. Otherwise,
+    // `extract-symbols.php` will attempt to build the binary and will fail
+    // miserably because it will be trying to download the same library
+    // multiple times in parallel.
+    if (!PhutilPHPParserLibrary::isAvailable()) {
+      PhutilPHPParserLibrary::build();
     }
+
 
     // Build out the symbol analysis for all the files in the library. For
     // each file, check if it's in cache. If we miss in the cache, do a fresh
@@ -486,9 +455,7 @@ EOPHP;
         $symbol_map[$file] = $symbol_cache[$hash];
         continue;
       }
-      $futures[$file] = $this->buildSymbolAnalysisFuture(
-        $file,
-        $this->alternativeParser);
+      $futures[$file] = $this->buildSymbolAnalysisFuture($file);
     }
 
     // Run the analyzer on any files which need analysis.
