@@ -1,6 +1,6 @@
 <?php
 
-final class ArcanistRuntime {
+final class ArcanistRuntime extends Phobject {
 
   private $workflows;
   private $logEngine;
