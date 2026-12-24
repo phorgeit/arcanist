@@ -82,6 +82,10 @@ EOTEXT
 
     if ($owner) {
       $owner_phid = $this->findOwnerPHID($owner);
+      if ($owner_phid === null) {
+        echo pht('No tasks found.')."\n";
+        return 0;
+      }
     } else if ($unassigned) {
       $owner_phid = null;
     } else {
@@ -93,8 +97,7 @@ EOTEXT
       $owner_phid,
       $order,
       $limit);
-
-    if (!$this->tasks) {
+    if (!$this->tasks['data']) {
       echo pht('No tasks found.')."\n";
       return 0;
     }
@@ -182,7 +185,7 @@ EOTEXT
         ),
       ));
 
-    if (!$users) {
+    if (!$users['data']) {
       return null;
     }
 
