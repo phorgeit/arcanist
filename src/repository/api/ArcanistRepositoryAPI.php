@@ -30,6 +30,7 @@ abstract class ArcanistRepositoryAPI extends Phobject {
   protected $path;
   protected $diffLinesOfContext = 0x7FFF;
   private $baseCommitExplanation = '???';
+  /** @var ArcanistConfigurationManager|null only available for non-toolset*/
   private $configurationManager;
   private $baseCommitArgumentRules;
 
@@ -41,6 +42,8 @@ abstract class ArcanistRepositoryAPI extends Phobject {
 
   private $runtime;
   private $currentWorkingCopyStateRef = false;
+
+  /** @var ArcanistCommitRef|false */
   private $currentCommitRef = false;
   private $graph;
 
@@ -55,12 +58,9 @@ abstract class ArcanistRepositoryAPI extends Phobject {
     return $this;
   }
 
-  public function getWorkingCopyIdentity() {
-    return $this->configurationManager->getWorkingCopyIdentity();
-  }
-
-  public function getConfigurationManager() {
-    return $this->configurationManager;
+  public function setConfigurationEngine(ArcanistConfigurationEngine $engine) {
+    $this->configurationEngine = $engine;
+    return $this;
   }
 
   public static function newAPIFromConfigurationManager(
@@ -468,7 +468,7 @@ abstract class ArcanistRepositoryAPI extends Phobject {
     if (!Filesystem::pathExists($dir)) {
       try {
         Filesystem::createDirectory($dir);
-      } catch (Exception $ex) {
+      } catch (Throwable $ex) {
         return false;
       }
     }
@@ -582,7 +582,9 @@ abstract class ArcanistRepositoryAPI extends Phobject {
 
   final public function setBaseCommit($symbolic_commit) {
     if (!$this->supportsCommitRanges()) {
-      throw new ArcanistCapabilityNotSupportedException($this);
+      throw new ArcanistCapabilityNotSupportedException(
+        $this,
+        pht('commit ranges'));
     }
 
     $this->symbolicBaseCommit = $symbolic_commit;
@@ -642,6 +644,7 @@ abstract class ArcanistRepositoryAPI extends Phobject {
   }
 
   /**
+   * Only used in `arc diff` and `arc which` for the `--base` argument.
    * @param string $base_commit_argument_rules
    */
   public function setBaseCommitArgumentRules($base_commit_argument_rules) {
@@ -657,24 +660,90 @@ abstract class ArcanistRepositoryAPI extends Phobject {
   }
 
   /**
-   * @return string e.g. 'HEAD^' for a git repository
+   * If there's any configuration for base commit, try to resolve it and throw
+   * if failing to resolve.
+   * If there's no configuration, return null.
+   * @return string|null e.g. 'HEAD^' for a git repository
    */
-  public function resolveBaseCommit() {
-    $base_commit_rules = array(
-      'runtime' => $this->getBaseCommitArgumentRules(),
-      'local'   => '',
-      'project' => '',
-      'user'    => '',
-      'system'  => '',
-    );
-    $all_sources = $this->configurationManager->getConfigFromAllSources('base');
+  protected function resolveBaseCommitFromConfiguration() {
+    if ($this->configurationManager) {
+      $all_sources =
+        $this->configurationManager->getConfigFromAllSources('base');
 
-    $base_commit_rules = $all_sources + $base_commit_rules;
+    } else if ($this->runtime) {
 
-    $parser = new ArcanistBaseCommitParser($this);
-    $commit = $parser->resolveBaseCommit($base_commit_rules);
+      $config = $this
+        ->getRuntime()
+        ->getCurrentWorkflow()
+        ->getConfigurationSourceList()
+        ->getStorageValueList('base');
 
-    return $commit;
+      // rebuild the list of sources from the new config engine.
+      // This is fun because the Parser tries each of configuration sources in
+      // turn, until it finds something that works.
+      // Its also fun because the new format of configuration doesn't map each
+      // source to an old source. And new sources don't have an identifier.
+
+      // I have a feeling that we should update the parser to use something like
+      // ConfigurationSourceList instead of rebuilding the old format, probably
+      // using ArcanistMultiSourceConfigOption. I'm doing it this way because
+      // it's slightly easier then rethinking the behavior.
+
+      // The parser specifies the order in which it runs over the map, so the
+      // order we build the map in is not important. All values are optional.
+
+
+      $all_sources = array();
+      $sources_by_type = array(
+        ArcanistSystemConfigurationSource::class => 'system',
+        ArcanistUserConfigurationSource::class => 'user',
+        ArcanistProjectConfigurationSource::class => 'project',
+        ArcanistLocalConfigurationSource::class => 'local',
+        ArcanistRuntimeConfigurationSource::class => 'runtime',
+
+        // This source is only used when the `--config-file` argument is passed
+        // to `arc`, so it's "runtime" scope:
+        ArcanistFileConfigurationSource::class => 'runtime',
+      );
+
+      foreach ($config as $item) {
+        $config_source = $item->getConfigurationSource();
+        $value = $item->getValue();
+        if (!phutil_nonempty_stringlike($value)) {
+          continue;
+        }
+
+        $source = idx($sources_by_type, get_class($config_source));
+        if (!$source) {
+          continue;
+        }
+
+        $all_sources[$source] = $value;
+      }
+
+    } else {
+      throw new Exception(pht('RepositoryAPI not properly constructed.'));
+    }
+
+    $params = $this->getBaseCommitArgumentRules();
+    if ($params) {
+      $all_sources['runtime'] = $params;
+    }
+
+    if ($all_sources) {
+
+      $parser = new ArcanistBaseCommitParser($this);
+      $base = $parser->resolveBaseCommit($all_sources);
+      if (!$base) {
+        throw new ArcanistUsageException(
+          pht(
+            "None of the rules in your 'base' configuration matched a valid ".
+            "commit. Adjust rules or specify which commit you want to use ".
+            "explicitly."));
+      }
+      return $base;
+    }
+    return null;
   }
 
   public function getRepositoryUUID() {
@@ -703,6 +772,10 @@ abstract class ArcanistRepositoryAPI extends Phobject {
    * @return ArcanistRuntime
    */
   final public function getRuntime() {
+    if (!$this->runtime) {
+      // TOOLSETS
+      throw new Exception(pht('This method only works for toolset flows.'));
+    }
     return $this->runtime;
   }
 
@@ -730,7 +803,7 @@ abstract class ArcanistRepositoryAPI extends Phobject {
       ->setCommitRef($commit_ref);
   }
 
-  final public function getCurrentCommitRef() {
+  final public function getCurrentCommitRef(): ArcanistCommitRef {
     if ($this->currentCommitRef === false) {
       $this->currentCommitRef = $this->newCurrentCommitRef();
     }

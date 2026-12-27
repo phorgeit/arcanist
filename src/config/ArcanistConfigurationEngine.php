@@ -11,6 +11,7 @@ final class ArcanistConfigurationEngine
     return $this;
   }
 
+  /** @return ArcanistWorkingCopy|null */
   public function getWorkingCopy() {
     return $this->workingCopy;
   }

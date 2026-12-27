@@ -33,8 +33,10 @@
  * @task  scratch   Scratch Files
  * @task  phabrep   Phabricator Repositories
  * @task  nontoolset Methods that only apply to legacy non-toolset flows.
+ * @task  lint Implementation of the lint flow
  */
-abstract class ArcanistWorkflow extends Phobject {
+abstract class ArcanistWorkflow extends Phobject
+  implements ArcanistConfigurationProvider {
 
   const COMMIT_DISABLE = 0;
   const COMMIT_ALLOW = 1;
@@ -49,6 +51,7 @@ abstract class ArcanistWorkflow extends Phobject {
 
   private $userPHID;
   private $userName;
+  /** @var ArcanistRepositoryAPI|null */
   private $repositoryAPI;
   private $configurationManager;
   /** @var array|PhutilArgumentParser */
@@ -102,6 +105,9 @@ abstract class ArcanistWorkflow extends Phobject {
     return $this;
   }
 
+  /**
+   * @return ArcanistConfigurationEngine|null
+   */
   final public function getConfigurationEngine() {
     return $this->configurationEngine;
   }
@@ -113,6 +119,9 @@ abstract class ArcanistWorkflow extends Phobject {
     return $this;
   }
 
+  /**
+   * @return ArcanistConfigurationSourceList
+   */
   final public function getConfigurationSourceList() {
     return $this->configurationSourceList;
   }
@@ -267,6 +276,7 @@ abstract class ArcanistWorkflow extends Phobject {
    * @return int exit code
    */
   protected function runWorkflow() {
+    // TODO TOOLSETS should be made abstract eventually.
     throw new PhutilMethodNotImplementedException();
   }
 
@@ -395,6 +405,7 @@ abstract class ArcanistWorkflow extends Phobject {
       return null;
     }
 
+    $this->assertNonToolset();
     return $this->configurationManager->getConfigFromAnySource($key);
   }
 
@@ -426,6 +437,7 @@ abstract class ArcanistWorkflow extends Phobject {
         pht('You may not set new credentials after authenticating conduit.'));
     }
 
+    $this->assertNonToolset();
     $this->conduitCredentials = $credentials;
     return $this;
   }
@@ -474,6 +486,7 @@ abstract class ArcanistWorkflow extends Phobject {
    * @task nontoolset
    */
   final public function authenticateConduit() {
+    $this->assertNonToolset();
     if ($this->isConduitAuthenticated()) {
       return $this;
     }
@@ -645,9 +658,11 @@ abstract class ArcanistWorkflow extends Phobject {
    * Modern flows should use @{method:getConduitEngine}.
    *
    * @return ConduitClient Live conduit client.
+   * @task nontoolset
    * @task conduit
    */
   final public function getConduit() {
+    $this->assertNonToolset();
     if (!$this->conduit) {
       $workflow = get_class($this);
       throw new Exception(
@@ -674,6 +689,7 @@ abstract class ArcanistWorkflow extends Phobject {
    * @task nontoolset
    */
   private function getArcanistConfiguration() {
+    $this->assertNonToolset();
     return $this->arcanistConfiguration;
   }
 
@@ -684,22 +700,28 @@ abstract class ArcanistWorkflow extends Phobject {
     return $this;
   }
 
+  /** @task nontoolset */
   final public function getConfigurationManager() {
+    $this->assertNonToolset();
     return $this->configurationManager;
   }
 
+  /** @task nontoolset */
   public function requiresWorkingCopy() {
     return false;
   }
 
+  /** @task nontoolset */
   public function desiresWorkingCopy() {
     return false;
   }
 
+  /** @task nontoolset */
   public function requiresRepositoryAPI() {
     return false;
   }
 
+  /** @task nontoolset */
   public function desiresRepositoryAPI() {
     return false;
   }
@@ -735,6 +757,7 @@ abstract class ArcanistWorkflow extends Phobject {
     return $this->parentWorkflow;
   }
 
+  /** @task nontoolset */
   final public function buildChildWorkflow($command, array $argv) {
     $arc_config = $this->getArcanistConfiguration();
     $workflow = $arc_config->buildWorkflow($command);
@@ -773,6 +796,9 @@ abstract class ArcanistWorkflow extends Phobject {
     }
     if ($default !== null) {
       $msg = pht('Warning - legacy default value ignored');
+      if ($this->failFastWhenCallingLegacyMethods()) {
+        throw new Exception($msg);
+      }
       phlog($msg);
       $console = PhutilConsole::getConsole();
       $console->writeErr($msg);
@@ -956,6 +982,8 @@ abstract class ArcanistWorkflow extends Phobject {
       return ArcanistWorkingCopyIdentity::newFromPath($working_path);
     }
 
+    $this->assertNonToolset();
+
     $working_copy = $this->getConfigurationManager()->getWorkingCopyIdentity();
     if (!$working_copy) {
       $workflow = get_class($this);
@@ -989,6 +1017,7 @@ abstract class ArcanistWorkflow extends Phobject {
       return $working_copy->getRepositoryAPI();
     }
 
+    $this->assertNonToolset();
     if (!$this->repositoryAPI) {
       $workflow = get_class($this);
       throw new Exception(
@@ -1621,7 +1650,7 @@ abstract class ArcanistWorkflow extends Phobject {
    * This method takes the user's selections and returns the paths that the
    * workflow should act upon.
    *
-   * @param   array<string> $paths List of explicitly provided paths.
+   * @param   null|array<string> $paths List of explicitly provided paths.
    * @param   string|null   $rev Revision name, if provided.
    * @param   int           $omit_mask (optional) Mask of ArcanistRepositoryAPI
    *                        flags to exclude.
@@ -1629,7 +1658,7 @@ abstract class ArcanistWorkflow extends Phobject {
    * @return  array<string> List of paths the workflow should act on.
    */
   final protected function selectPathsForWorkflow(
-    array $paths,
+    ?array $paths,
     $rev,
     $omit_mask = null) {
 
@@ -1836,12 +1865,6 @@ abstract class ArcanistWorkflow extends Phobject {
       return;
     }
 
-    $api = $this->getRepositoryAPI();
-    if (!$api->supportsCommitRanges()) {
-      throw new ArcanistUsageException(
-        pht('This version control system does not support commit ranges.'));
-    }
-
     if (count($argv) > 1) {
       throw new ArcanistUsageException(
         pht(
@@ -1849,6 +1872,7 @@ abstract class ArcanistWorkflow extends Phobject {
           'always the working copy state.'));
     }
 
+    $api = $this->getRepositoryAPI();
     $api->setBaseCommit(head($argv));
 
     return $this;
@@ -2066,15 +2090,17 @@ abstract class ArcanistWorkflow extends Phobject {
    * of a particular class. Normally this is used to implement an `--engine`
    * flag from the CLI.
    *
+   * @deprecated moved to ArcanistLintExecutor
+   *
    * @param string $engine_class (optional) Explicit engine class name.
    * @return ArcanistLintEngine Constructed engine.
+   * @task lint
    */
   protected function newLintEngine($engine_class = null) {
     $working_copy = $this->getWorkingCopyIdentity();
-    $config = $this->getConfigurationManager();
 
     if (!$engine_class) {
-      $engine_class = $config->getConfigFromAnySource('lint.engine');
+      $engine_class = $this->getConfigFromAnySource('lint.engine');
     }
 
     if (!$engine_class) {
@@ -2103,11 +2129,36 @@ abstract class ArcanistWorkflow extends Phobject {
           $base_class));
     }
 
+    /** @var ArcanistLintEngine $engine */
     $engine = newv($engine_class, array())
       ->setWorkingCopy($working_copy)
-      ->setConfigurationManager($config);
+      ->setConfigurationProvider($this);
 
     return $engine;
+  }
+
+  /**
+   * @task lint
+   */
+  public function prepareLintExecutor(ArcanistLintExecutor $executor) {
+    // The base commit is set in the repositoryAPI by parseBaseCommit method.
+
+    if ($executor->getIsLowNoiseMode()) {
+      // Propagate information about which lines changed to the lint engine.
+      // This is used so that the lint engine can drop warning messages
+      // concerning lines that weren't in the change.
+      foreach ($executor->getPaths() as $path) {
+        // Note that getChangedLines() returns null to indicate that a file
+        // is binary or a directory (i.e., changed lines are not relevant).
+        $executor->setPathChangedLines(
+          $path,
+          $this->getChangedLines($path, 'new'));
+      }
+    }
+
+    if ($this->isHistoryImmutable()) {
+      $executor->setShouldAmendChanges($this->shouldAmendChanges);
+    }
   }
 
   /**
@@ -2294,6 +2345,7 @@ abstract class ArcanistWorkflow extends Phobject {
     if ($configuration_engine) {
       // This is a toolset workflow and can always build a repository ref.
     } else {
+      $this->assertNonToolset();
       if (!$this->getConfigurationManager()->getWorkingCopyIdentity()) {
         return null;
       }
@@ -2481,6 +2533,26 @@ abstract class ArcanistWorkflow extends Phobject {
   }
 
 
+  /**
+   * Useful for migrating workflows into toolsets. Return true to make methods
+   * that only work in legacy mode throw an exception.
+   */
+  protected function failFastWhenCallingLegacyMethods() {
+    // TOOLSETS.
+    return false;
+  }
+
+  private function assertNonToolset() {
+    // TOOLSETS.
+    if ($this->failFastWhenCallingLegacyMethods()) {
+      throw new Exception(
+        pht('This method is only available for legacy flows!'));
+    }
+  }
+
+  /**
+   * @return ArcanistWorkflowArgument[]
+   */
   public function getWorkflowArguments() {
     // TODO should be made abstract eventually.
     throw new PhutilMethodNotImplementedException();

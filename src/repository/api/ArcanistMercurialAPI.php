@@ -104,16 +104,8 @@ final class ArcanistMercurialAPI extends ArcanistRepositoryAPI {
       return $commit;
     }
 
-    if ($this->getBaseCommitArgumentRules() ||
-        $this->getConfigurationManager()->getConfigFromAnySource('base')) {
-      $base = $this->resolveBaseCommit();
-      if (!$base) {
-        throw new ArcanistUsageException(
-          pht(
-            "None of the rules in your 'base' configuration matched a valid ".
-            "commit. Adjust rules or specify which commit you want to use ".
-            "explicitly."));
-      }
+    $base = $this->resolveBaseCommitFromConfiguration();
+    if ($base) {
       return $base;
     }
 

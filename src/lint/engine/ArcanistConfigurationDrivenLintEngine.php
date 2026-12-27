@@ -104,7 +104,7 @@ final class ArcanistConfigurationDrivenLintEngine extends ArcanistLintEngine {
         if (array_key_exists($key, $spec)) {
           try {
             $linter->setLinterConfigurationValue($key, $spec[$key]);
-          } catch (Exception $ex) {
+          } catch (Throwable $ex) {
             throw new Exception(
               pht(
                 "Error in parsing '%s' file, in key '%s' for linter '%s'.",
@@ -160,7 +160,7 @@ final class ArcanistConfigurationDrivenLintEngine extends ArcanistLintEngine {
         $keep = true;
       } else {
         foreach ($include as $rule) {
-          if (preg_match($rule, $path)) {
+          if (phutil_preg_match($rule, $path)) {
             $keep = true;
             break;
           }
@@ -173,7 +173,7 @@ final class ArcanistConfigurationDrivenLintEngine extends ArcanistLintEngine {
 
       if ($exclude) {
         foreach ($exclude as $rule) {
-          if (preg_match($rule, $path)) {
+          if (phutil_preg_match($rule, $path)) {
             continue 2;
           }
         }
@@ -181,7 +181,7 @@ final class ArcanistConfigurationDrivenLintEngine extends ArcanistLintEngine {
 
       if ($global_exclude) {
         foreach ($global_exclude as $rule) {
-          if (preg_match($rule, $path)) {
+          if (phutil_preg_match($rule, $path)) {
             continue 2;
           }
         }

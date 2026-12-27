@@ -287,54 +287,13 @@ final class ArcanistGitAPI extends ArcanistRepositoryAPI {
       return self::GIT_MAGIC_ROOT_COMMIT;
     }
 
-    if ($this->getBaseCommitArgumentRules() ||
-        $this->getConfigurationManager()->getConfigFromAnySource('base')) {
-      $base = $this->resolveBaseCommit();
-      if (!$base) {
-        throw new ArcanistUsageException(
-          pht(
-            "None of the rules in your 'base' configuration matched a valid ".
-            "commit. Adjust rules or specify which commit you want to use ".
-            "explicitly."));
-      }
+    $base = $this->resolveBaseCommitFromConfiguration();
+    if ($base) {
       return $base;
     }
 
     $do_write = false;
     $default_relative = null;
-    $working_copy = $this->getWorkingCopyIdentity();
-    if ($working_copy) {
-      $default_relative = $working_copy->getProjectConfig(
-        'git.default-relative-commit');
-
-      if ($default_relative) {
-        echo phutil_console_format(
-          "<bg:red>** %s **</bg>\n\n",
-          pht('Deprecated configuration'));
-        echo phutil_console_wrap(
-          pht(
-            'This repository is using a deprecated configuration option `%s`.'.
-            'in `%s`.'.
-            "\n\n".
-            'This configuration should be replaced by more modern option '.
-            '`%s`. Future versions of %s will no longer read it. See "%s" for'.
-            'details.'.
-            "\n\n",
-            'git.default-relative-commit',
-            '.arcconfig',
-            'base',
-            PlatformSymbols::getPlatformClientName(),
-            'Arcanist User Guide: Commit Ranges'));
-      }
-
-      $this->setBaseCommitExplanation(
-        pht(
-          "it is the merge-base of '%s' and HEAD, as specified in '%s' in ".
-          "'%s'. This setting overrides other settings.",
-          $default_relative,
-          'git.default-relative-commit',
-          '.arcconfig'));
-    }
 
     if (!$default_relative) {
       list($err, $upstream) = $this->execManualLocal(

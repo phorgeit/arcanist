@@ -56,8 +56,9 @@ final class ArcanistArcConfigurationEngineExtension
         ->setHelp(
           pht(
             'Base commit ruleset to invoke when determining the start of a '.
-            'commit range. See "Arcanist User Guide: Commit Ranges" for '.
-            'details.'))
+            'commit range. See "%s" for '.
+            'details.',
+            'Arcanist User Guide: Commit Ranges'))
         ->setExamples(
           array(
             'arc:amended, arc:prompt',
@@ -115,6 +116,14 @@ final class ArcanistArcConfigurationEngineExtension
           pht(
             'Configured prompt aliases. Use the "prompts" workflow to '.
             'show prompts and responses.')),
+      id(new ArcanistStringConfigOption())
+        ->setKey('lint.engine')
+        ->setAliases(array('lint_engine'))
+        ->setHelp(
+          pht(
+            'The name of a default lint engine to use, if no lint engine is '.
+            'specified by the current project.'))
+        ->setExamples(array('"ExampleLintEngine"')),
       id(new ArcanistStringListConfigOption())
         ->setKey('arc.land.onto')
         ->setDefaultValue(array())

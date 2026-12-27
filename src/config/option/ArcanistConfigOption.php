@@ -66,6 +66,9 @@ abstract class ArcanistConfigOption
 
   abstract public function getType();
 
+  /**
+   * @param array<ArcanistConfigurationSourceValue> $list
+   */
   abstract public function getValueFromStorageValueList(array $list);
   abstract public function getValueFromStorageValue($value);
   abstract public function getDisplayValueFromValue($value);

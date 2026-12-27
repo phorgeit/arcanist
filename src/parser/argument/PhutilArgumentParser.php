@@ -81,6 +81,8 @@ final class PhutilArgumentParser extends Phobject {
   private $requireArgumentTerminator = false;
   private $sawTerminator = false;
 
+  private $doNotAutoCorrectWorkflowList = array();
+
   const PARSE_ERROR_CODE = 77;
 
   private static $traceModeEnabled = false;
@@ -462,6 +464,11 @@ final class PhutilArgumentParser extends Phobject {
         ->correctSpelling($flow, array_keys($this->workflows));
 
       $should_autocorrect = $this->shouldAutocorrect();
+
+      if (idx($this->doNotAutoCorrectWorkflowList, $flow)) {
+        $should_autocorrect = false;
+      }
+
       if (count($corrected) == 1 && $should_autocorrect) {
         $corrected = head($corrected);
 
@@ -721,6 +728,12 @@ final class PhutilArgumentParser extends Phobject {
 
   public function getWorkflows() {
     return $this->workflows;
+  }
+
+  public function doNotAutoCorrectWorkflow(string $key) {
+    // TOOLSETS this is a hack to stop `arc list` to be resolved as `arc lint`
+    $this->doNotAutoCorrectWorkflowList[$key] = true;
+    return $this;
   }
 
 

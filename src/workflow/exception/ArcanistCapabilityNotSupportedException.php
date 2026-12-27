@@ -2,12 +2,24 @@
 
 final class ArcanistCapabilityNotSupportedException extends Exception {
 
-  public function __construct(ArcanistRepositoryAPI $api) {
+  public function __construct(
+    ArcanistRepositoryAPI $api,
+    ?string $capability = null) {
+
     $name = $api->getSourceControlSystemName();
-    parent::__construct(
-      pht(
+
+    if ($capability !== null) {
+      $message = pht(
+        "This repository API ('%s') does not support the requested '.
+        'capability '%s'.",
+        $name,
+        $capability);
+    } else {
+      $message = pht(
         "This repository API ('%s') does not support the requested capability.",
-        $name));
+        $name);
+    }
+    parent::__construct($message);
   }
 
 }

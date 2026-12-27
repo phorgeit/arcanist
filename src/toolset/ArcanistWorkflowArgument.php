@@ -12,6 +12,7 @@ final class ArcanistWorkflowArgument
   private $repeatable;
   private $relatedConfig = array();
   private $default;
+  private $conflicts;
 
   public function setKey($key) {
     $this->key = $key;
@@ -106,6 +107,11 @@ final class ArcanistWorkflowArgument
       $spec['default'] = $default;
     }
 
+    $conflicts = $this->conflicts;
+    if ($conflicts) {
+      $spec['conflicts'] = array_fill_keys($conflicts, true);
+    }
+
     return $spec;
   }
 
@@ -147,6 +153,14 @@ final class ArcanistWorkflowArgument
 
   public function getIsPathArgument() {
     return $this->isPathArgument;
+  }
+
+  /**
+   * @param string[] $conflicts
+   */
+  public function setConflicts(array $conflicts) {
+    $this->conflicts = $conflicts;
+    return $this;
   }
 
 }

@@ -3,149 +3,90 @@
 /**
  * Runs lint rules on changes.
  */
-final class ArcanistLintWorkflow extends ArcanistWorkflow {
-
-  const RESULT_OKAY       = 0;
-  const RESULT_WARNINGS   = 1;
-  const RESULT_ERRORS     = 2;
-  const RESULT_SKIP       = 3;
+final class ArcanistLintWorkflow extends ArcanistArcWorkflow {
 
   const DEFAULT_SEVERITY = ArcanistLintSeverity::SEVERITY_ADVICE;
-
-  private $unresolvedMessages;
-  private $shouldAmendChanges = false;
-  private $shouldAmendWithoutPrompt = false;
-  private $shouldAmendAutofixesWithoutPrompt = false;
 
   public function getWorkflowName() {
     return 'lint';
   }
 
-  public function setShouldAmendChanges($should_amend) {
-    $this->shouldAmendChanges = $should_amend;
-    return $this;
-  }
-
-  public function setShouldAmendWithoutPrompt($should_amend) {
-    $this->shouldAmendWithoutPrompt = $should_amend;
-    return $this;
-  }
-
-  public function setShouldAmendAutofixesWithoutPrompt($should_amend) {
-    $this->shouldAmendAutofixesWithoutPrompt = $should_amend;
-    return $this;
-  }
-
-  public function getCommandSynopses() {
-    return phutil_console_format(<<<EOTEXT
-      **lint** [__options__] [__paths__]
-      **lint** [__options__] --rev [__rev__]
-EOTEXT
-      );
-  }
-
-  public function getCommandHelp() {
-    return phutil_console_format(<<<EOTEXT
+  public function getWorkflowInformation() {
+    $help = pht(<<<EOTEXT
           Supports: git, svn, hg
           Run static analysis on changes to check for mistakes. If no files
           are specified, lint will be run on all files which have been modified.
 EOTEXT
       );
+
+    return $this->newWorkflowInformation()
+      ->setHelp($help)
+      ->addExample('**lint** [__options__] [__paths__]')
+      ->addExample('**lint** [__options__] --rev [__rev__]');
   }
 
-  public function getArguments() {
+  /**
+   * @return array<ArcanistWorkflowArgument>
+   */
+  public function getWorkflowArguments() {
     return array(
-      'lintall' => array(
-        'help' => pht(
+      $this->newWorkflowArgument('lintall')
+        ->setHelp(pht(
           'Show all lint warnings, not just those on changed lines. When '.
-          'paths are specified, this is the default behavior.'),
-      ),
-      'rev' => array(
-        'param' => 'revision',
-        'help' => pht('Lint changes since a specific revision.'),
-        'supports' => array(
-          'git',
-          'hg',
-        ),
-        'nosupport' => array(
-          'svn' => pht('Lint does not currently support %s in SVN.', '--rev'),
-        ),
-      ),
-      'output' => array(
-        'param' => 'format',
-        'help' => pht('Select an output format.'),
-      ),
-      'outfile' => array(
-        'param' => 'path',
-        'help' => pht(
-          'Output the linter results to a file. Defaults to stdout.'),
-      ),
-      'engine' => array(
-        'param' => 'classname',
-        'help' => pht('Override configured lint engine for this project.'),
-      ),
-      'apply-patches' => array(
-        'help' => pht(
+          'paths are specified, this is the default behavior.')),
+      $this->newWorkflowArgument('rev')
+      // This used to have a "supports: git, hg", but this feature wasn't
+      // ported to toolsets.
+        ->setParameter('revision')
+        ->setHelp(pht('Lint changes since a specific revision.')),
+      $this->newWorkflowArgument('output')
+        ->setParameter('format')
+        ->setDefault(ArcanistConsoleLintRenderer::RENDERERKEY)
+        ->setHelp(pht('Select an output format.')),
+      $this->newWorkflowArgument('outfile')
+        ->setParameter('path')
+        ->setHelp(pht(
+          'Output the linter results to a file. Defaults to stdout.')),
+      $this->newWorkflowArgument('engine')
+        ->setParameter('classname')
+        ->setHelp(pht('Override configured lint engine for this project.')),
+      $this->newWorkflowArgument('apply-patches')
+        ->setHelp(pht(
           'Apply patches suggested by lint to the working copy without '.
-          'prompting.'),
-        'conflicts' => array(
-          'never-apply-patches' => true,
-        ),
-      ),
-      'never-apply-patches' => array(
-        'help' => pht('Never apply patches suggested by lint.'),
-        'conflicts' => array(
-          'apply-patches' => true,
-        ),
-      ),
-      'amend-all' => array(
-        'help' => pht(
+          'prompting.')),
+      $this->newWorkflowArgument('never-apply-patches')
+        ->setConflicts(array('apply-patches'))
+        ->setHelp(pht('Never apply patches suggested by lint.')),
+      $this->newWorkflowArgument('amend-all')
+        ->setHelp(pht(
           'When linting git repositories, amend HEAD with all patches '.
-          'suggested by lint without prompting.'),
-      ),
-      'amend-autofixes' => array(
-        'help' => pht(
+          'suggested by lint without prompting.')),
+      $this->newWorkflowArgument('amend-autofixes')
+        ->setHelp(pht(
           'When linting git repositories, amend HEAD with autofix '.
-          'patches suggested by lint without prompting.'),
-      ),
-      'everything' => array(
-        'help' => pht(
+          'patches suggested by lint without prompting.')),
+      $this->newWorkflowArgument('everything')
+        ->setConflicts(array('rev'))
+        ->setHelp(pht(
           'Lint all tracked files in the working copy. Ignored files and '.
-          'untracked files will not be linted.'),
-        'conflicts' => array(
-          'rev' => pht('%s lints all files', '--everything'),
-        ),
-      ),
-      'severity' => array(
-        'param' => 'string',
-        'help' => pht(
+          'untracked files will not be linted.')),
+      $this->newWorkflowArgument('severity')
+        ->setParameter('string')
+        ->setDefault(self::DEFAULT_SEVERITY)
+        ->setHelp(pht(
           "Set minimum message severity. One of: %s. Defaults to '%s'.",
           sprintf(
             "'%s'",
             implode(
               "', '",
               array_keys(ArcanistLintSeverity::getLintSeverities()))),
-          self::DEFAULT_SEVERITY),
-      ),
-      '*' => 'paths',
+          self::DEFAULT_SEVERITY)),
+      $this->newWorkflowArgument('paths')
+        ->setWildcard(true),
     );
   }
 
-  public function requiresAuthentication() {
-    return false;
-  }
-
-  public function requiresWorkingCopy() {
-    return true;
-  }
-
-  public function requiresRepositoryAPI() {
-    return true;
-  }
-
-  public function run() {
-    $console = PhutilConsole::getConsole();
-    $engine = $this->newLintEngine($this->getArgument('engine'));
+  protected function runWorkflow() {
 
     $rev = $this->getArgument('rev');
     $paths = $this->getArgument('paths');
@@ -163,13 +104,20 @@ EOTEXT
       $this->parseBaseCommitArgument(array($rev));
     }
 
+    /** @var ArcanistLintExecutor */
+    $executor = id(new ArcanistLintExecutor())
+      ->setWorkflow($this)
+      ->setOverrideEngineClass($this->getArgument('engine'))
+      ->setMinimumSeverity($this->getArgument('severity'));
+
+
     // Sometimes, we hide low-severity messages which occur on lines which
     // were not changed. This is the default behavior when you run "arc lint"
     // with no arguments: if you touched a file, but there was already some
     // minor warning about whitespace or spelling elsewhere in the file, you
     // don't need to correct it.
 
-    // In other modes, notably "arc lint <file>", this is not the defualt
+    // In other modes, notably "arc lint <file>", this is not the default
     // behavior. If you ask us to lint a specific file, we show you all the
     // lint messages in the file.
 
@@ -191,76 +139,48 @@ EOTEXT
       $paths = $this->selectPathsForWorkflow($paths, $rev);
     }
 
-    $engine->setMinimumSeverity(
-      $this->getArgument('severity', self::DEFAULT_SEVERITY));
+    $executor
+      ->setIsLowNoiseMode(!$lint_all)
+      ->setPaths($paths);
 
-    // Propagate information about which lines changed to the lint engine.
-    // This is used so that the lint engine can drop warning messages
-    // concerning lines that weren't in the change.
-    $engine->setPaths($paths);
-    if (!$lint_all) {
-      foreach ($paths as $path) {
-        // Note that getChangedLines() returns null to indicate that a file
-        // is binary or a directory (i.e., changed lines are not relevant).
-        $engine->setPathChangedLines(
-          $path,
-          $this->getChangedLines($path, 'new'));
-      }
-    }
-
-    $failed = null;
-    try {
-      $engine->run();
-    } catch (Exception $ex) {
-      $failed = $ex;
-    }
-
-    $results = $engine->getResults();
 
     if ($this->getArgument('never-apply-patches')) {
-      $apply_patches = false;
-    } else {
-      $apply_patches = true;
+      $executor->setApplyPatchStrategy('never');
+    }
+    if ($this->getArgument('apply-patches')) {
+      $executor->setApplyPatchStrategy('always');
     }
 
-    if ($this->getArgument('apply-patches')) {
-      $prompt_patches = false;
-    } else {
-      $prompt_patches = true;
-    }
+    $should_amend = false;
+    $amend_without_prompt = false;
+    $amend_autofix_without_prompt = false;
 
     if ($this->getArgument('amend-all')) {
-      $this->shouldAmendChanges = true;
-      $this->shouldAmendWithoutPrompt = true;
+      $should_amend = true;
+      $amend_without_prompt = true;
     }
 
     if ($this->getArgument('amend-autofixes')) {
-      $this->shouldAmendChanges = true;
-      $this->shouldAmendAutofixesWithoutPrompt = true;
+      $should_amend = true;
+      $amend_autofix_without_prompt = true;
     }
 
-    $repository_api = $this->getRepositoryAPI();
-    if ($this->shouldAmendChanges) {
-      $this->shouldAmendChanges = $repository_api->supportsAmend() &&
-        !$this->isHistoryImmutable();
-    }
+    $executor
+      ->setShouldAmendChanges($should_amend)
+      ->setShouldAmendAutofixesWithoutPrompt($amend_autofix_without_prompt)
+      ->setShouldAmendWithoutPrompt($amend_without_prompt);
 
-    $wrote_to_disk = false;
 
-    $default_renderer = ArcanistConsoleLintRenderer::RENDERERKEY;
-    $renderer_key = $this->getArgument('output', $default_renderer);
-
+    $renderer_key = $this->getArgument('output');
     $renderers = ArcanistLintRenderer::getAllRenderers();
     if (!isset($renderers[$renderer_key])) {
-      throw new Exception(
+      throw new ArcanistUsageException(
         pht(
           'Lint renderer "%s" is unknown. Supported renderers are: %s.',
           $renderer_key,
           implode(', ', array_keys($renderers))));
     }
     $renderer = $renderers[$renderer_key];
-
-    $all_autofix = true;
 
     $out_path = $this->getArgument('outfile');
     if ($out_path !== null) {
@@ -270,118 +190,20 @@ EOTEXT
       $tmp = null;
     }
 
-    if ($failed) {
-      $renderer->handleException($failed);
-    }
+    $executor->setRenderer($renderer);
+    unset($renderer);
 
-    $renderer->willRenderResults();
-
-    $should_patch = ($apply_patches && $renderer->supportsPatching());
-    foreach ($results as $result) {
-      if (!$result->getMessages()) {
-        continue;
-      }
-
-      $result_all_autofix = $result->isAllAutofix();
-      if (!$result_all_autofix) {
-        $all_autofix = false;
-      }
-
-      $renderer->renderLintResult($result);
-
-      if ($should_patch && $result->isPatchable()) {
-        $patcher = ArcanistLintPatcher::newFromArcanistLintResult($result);
-
-        $apply = true;
-        if ($prompt_patches && !$result_all_autofix) {
-          $old_file = $result->getFilePathOnDisk();
-          if (!Filesystem::pathExists($old_file)) {
-            $old_file = null;
-          }
-
-          $new_file = new TempFile();
-          $new = $patcher->getModifiedFileContent();
-          Filesystem::writeFile($new_file, $new);
-
-          $apply = $renderer->promptForPatch($result, $old_file, $new_file);
-        }
-
-        if ($apply) {
-          $patcher->writePatchToDisk();
-          $wrote_to_disk = true;
-        }
+    try {
+      return $executor->execute();
+    } finally {
+      if ($tmp) {
+        Filesystem::rename($tmp, $out_path);
       }
     }
-
-    $renderer->didRenderResults();
-
-    if ($tmp) {
-      Filesystem::rename($tmp, $out_path);
-    }
-
-    if ($wrote_to_disk && $this->shouldAmendChanges) {
-      if ($this->shouldAmendWithoutPrompt ||
-          ($this->shouldAmendAutofixesWithoutPrompt && $all_autofix)) {
-        $console->writeOut(
-          "<bg:yellow>** %s **</bg> %s\n",
-          pht('LINT NOTICE'),
-          pht('Automatically amending HEAD with lint patches.'));
-        $amend = true;
-      } else {
-        $amend = phutil_console_confirm(pht('Amend HEAD with lint patches?'),
-                                        false);
-      }
-
-      if ($amend) {
-        if ($repository_api instanceof ArcanistGitAPI) {
-          // Add the changes to the index before amending
-          $repository_api->execxLocal('add -u');
-        }
-
-        $repository_api->amendCommit();
-      } else {
-        throw new ArcanistUsageException(
-          pht(
-            'Sort out the lint changes that were applied to the working '.
-            'copy and relint.'));
-      }
-    }
-
-    $unresolved = array();
-    $has_warnings = false;
-    $has_errors = false;
-
-    foreach ($results as $result) {
-      foreach ($result->getMessages() as $message) {
-        if (!$message->isPatchApplied()) {
-          if ($message->isError()) {
-            $has_errors = true;
-          } else if ($message->isWarning()) {
-            $has_warnings = true;
-          }
-          $unresolved[] = $message;
-        }
-      }
-    }
-    $this->unresolvedMessages = $unresolved;
-
-    // Take the most severe lint message severity and use that
-    // as the result code.
-    if ($has_errors) {
-      $result_code = self::RESULT_ERRORS;
-    } else if ($has_warnings) {
-      $result_code = self::RESULT_WARNINGS;
-    } else {
-      $result_code = self::RESULT_OKAY;
-    }
-
-    $renderer->renderResultCode($result_code);
-
-    return $result_code;
   }
 
-  public function getUnresolvedMessages() {
-    return $this->unresolvedMessages;
+  protected function failFastWhenCallingLegacyMethods() {
+    return true;
   }
 
 }

@@ -56,21 +56,17 @@ abstract class ArcanistLintEngine extends Phobject {
 
   private $changedLines = array();
 
-  private $configurationManager;
+  private $configurationProvider;
 
   private $linterResources = array();
 
   public function __construct() {}
 
-  final public function setConfigurationManager(
-    ArcanistConfigurationManager $configuration_manager) {
+  final public function setConfigurationProvider(
+    ArcanistConfigurationProvider $config) {
 
-    $this->configurationManager = $configuration_manager;
+    $this->configurationProvider = $config;
     return $this;
-  }
-
-  final public function getConfigurationManager() {
-    return $this->configurationManager;
   }
 
   final public function setWorkingCopy(
@@ -414,6 +410,9 @@ abstract class ArcanistLintEngine extends Phobject {
     return 1;
   }
 
+  protected function getConfigFromAnySource($key) {
+    return $this->configurationProvider->getConfigFromAnySource($key);
+  }
 
   /**
    * Get a named linter resource shared by another linter.

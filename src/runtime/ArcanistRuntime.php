@@ -36,7 +36,10 @@ final class ArcanistRuntime extends Phobject {
       return $this->executeCore($argv);
     } catch (ArcanistConduitException $ex) {
       $log->writeError(pht('CONDUIT'), $ex->getMessage());
-    } catch (PhutilArgumentUsageException $ex) {
+    } catch (ArcanistNoEffectException $ex) {
+      $log->writeStatus(pht('No effect:'), $ex->getMessage());
+      return 0;
+    } catch (PhutilArgumentUsageException | ArcanistUsageException $ex) {
       $log->writeError(pht('USAGE EXCEPTION'), $ex->getMessage());
     } catch (ArcanistUserAbortException $ex) {
       $log->writeError(pht('---'), $ex->getMessage());
@@ -195,6 +198,8 @@ final class ArcanistRuntime extends Phobject {
     $help_workflows = $this->getHelpWorkflows($phutil_workflows);
     $args->setHelpWorkflows($help_workflows);
 
+    $args->doNotAutoCorrectWorkflow('list');
+
     try {
       return $args->parseWorkflowsFull($phutil_workflows);
     } catch (ArcanistMissingArgumentTerminatorException $terminator_exception) {
@@ -343,9 +348,8 @@ final class ArcanistRuntime extends Phobject {
 
     $this->workingCopy = $working_copy;
 
-    $working_copy
-      ->getRepositoryAPI()
-      ->setRuntime($this);
+    $repository_api = $working_copy->getRepositoryAPI();
+    $repository_api->setRuntime($this);
 
     return $engine;
   }
@@ -728,7 +732,7 @@ final class ArcanistRuntime extends Phobject {
     return $this->stack;
   }
 
-  public function getCurrentWorkflow() {
+  public function getCurrentWorkflow(): ?ArcanistWorkflow {
     return last($this->stack);
   }
 
@@ -914,7 +918,6 @@ final class ArcanistRuntime extends Phobject {
       $legacy[] = new ArcanistSetConfigWorkflow();
       $legacy[] = new ArcanistInstallCertificateWorkflow();
       $legacy[] = new ArcanistLintersWorkflow();
-      $legacy[] = new ArcanistLintWorkflow();
       $legacy[] = new ArcanistListWorkflow();
       $legacy[] = new ArcanistPatchWorkflow();
       $legacy[] = new ArcanistTasksWorkflow();

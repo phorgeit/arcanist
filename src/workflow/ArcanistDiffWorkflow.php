@@ -206,34 +206,22 @@ EOTEXT
         'conflicts' => array(
           'never-apply-patches' => true,
         ),
-        'passthru' => array(
-          'lint' => true,
-        ),
       ),
       'never-apply-patches' => array(
         'help' => pht('Never apply patches suggested by lint.'),
         'conflicts' => array(
           'apply-patches' => true,
         ),
-        'passthru' => array(
-          'lint' => true,
-        ),
       ),
       'amend-all' => array(
         'help' => pht(
           'When linting git repositories, amend HEAD with all patches '.
           'suggested by lint without prompting.'),
-        'passthru' => array(
-          'lint' => true,
-        ),
       ),
       'amend-autofixes' => array(
         'help' => pht(
           'When linting git repositories, amend HEAD with autofix '.
           'patches suggested by lint without prompting.'),
-        'passthru' => array(
-          'lint' => true,
-        ),
       ),
       'add-all' => array(
         'short' => 'a',
@@ -1134,42 +1122,62 @@ EOTEXT
     if ($this->getArgument('nolint') ||
         $this->isRawDiffSource() ||
         $this->getArgument('head')) {
-      return ArcanistLintWorkflow::RESULT_SKIP;
+      return ArcanistLintExecutor::RESULT_SKIP;
     }
-
-    $repository_api = $this->getRepositoryAPI();
 
     $this->console->writeOut("%s\n", pht('Linting...'));
     try {
-      $argv = $this->getPassthruArgumentsAsArgv('lint');
-      if ($repository_api->supportsCommitRanges()) {
-        $argv[] = '--rev';
-        $argv[] = $repository_api->getBaseCommit();
+      // Once diff is modernized, it might make sense to return to the
+      // ChildWorkflow approach.
+
+      $executor = id(new ArcanistLintExecutor())
+        ->setWorkflow($this);
+
+      if ($this->getArgument('never-apply-patches')) {
+        $executor->setApplyPatchStrategy('never');
+      }
+      if ($this->getArgument('apply-patches')) {
+        $executor->setApplyPatchStrategy('always');
       }
 
-      $lint_workflow = $this->buildChildWorkflow('lint', $argv);
-
-      if ($this->shouldAmend()) {
-        // TODO: We should offer to create a checkpoint commit.
-        $lint_workflow->setShouldAmendChanges(true);
+      $should_amend = $this->shouldAmend();
+      $amend_auto_wo_prompt  = false;
+      $amend_no_prompt = false;
+      if ($this->getArgument('amend-all')) {
+        $should_amend = true;
+        $amend_auto_wo_prompt = true;
       }
+      if ($this->getArgument('amend-autofixes')) {
+        $should_amend = true;
+        $amend_no_prompt = true;
+      }
+      // TODO: We should offer to create a checkpoint commit.
 
-      $lint_result = $lint_workflow->run();
+      $paths = $this->selectPathsForWorkflow(null, null);
+
+      $executor
+        ->setIsLowNoiseMode(true)
+        ->setPaths($paths)
+        ->setShouldAmendChanges($should_amend)
+        ->setShouldAmendAutofixesWithoutPrompt($amend_no_prompt)
+        ->setShouldAmendWithoutPrompt($amend_auto_wo_prompt);
+
+      $lint_result = $executor->execute();
 
       switch ($lint_result) {
-        case ArcanistLintWorkflow::RESULT_OKAY:
+        case ArcanistLintExecutor::RESULT_OKAY:
           $this->console->writeOut(
             "<bg:green>** %s **</bg> %s\n",
             pht('LINT OKAY'),
             pht('No lint problems.'));
           break;
-        case ArcanistLintWorkflow::RESULT_WARNINGS:
+        case ArcanistLintExecutor::RESULT_WARNINGS:
           $this->console->writeOut(
             "<bg:yellow>** %s **</bg> %s\n",
             pht('LINT MESSAGES'),
             pht('Lint issued unresolved warnings.'));
           break;
-        case ArcanistLintWorkflow::RESULT_ERRORS:
+        case ArcanistLintExecutor::RESULT_ERRORS:
           $this->console->writeOut(
             "<bg:red>** %s **</bg> %s\n",
             pht('LINT ERRORS'),
@@ -1178,7 +1186,7 @@ EOTEXT
       }
 
       $this->unresolvedLint = array();
-      foreach ($lint_workflow->getUnresolvedMessages() as $message) {
+      foreach ($executor->getUnresolvedMessages() as $message) {
         $this->unresolvedLint[] = $message->toDictionary();
       }
 
@@ -2178,10 +2186,10 @@ EOTEXT
    */
   private function getLintStatus($lint_result) {
     $map = array(
-      ArcanistLintWorkflow::RESULT_OKAY       => 'okay',
-      ArcanistLintWorkflow::RESULT_ERRORS     => 'fail',
-      ArcanistLintWorkflow::RESULT_WARNINGS   => 'warn',
-      ArcanistLintWorkflow::RESULT_SKIP       => 'skip',
+      ArcanistLintExecutor::RESULT_OKAY       => 'okay',
+      ArcanistLintExecutor::RESULT_ERRORS     => 'fail',
+      ArcanistLintExecutor::RESULT_WARNINGS   => 'warn',
+      ArcanistLintExecutor::RESULT_SKIP       => 'skip',
     );
     return idx($map, $lint_result, 'none');
   }

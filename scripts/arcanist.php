@@ -267,7 +267,6 @@ try {
     'export' => true,
     'get-config' => true,
     'install-certificate' => true,
-    'lint' => true,
     'linters' => true,
     'list' => true,
     'patch' => true,

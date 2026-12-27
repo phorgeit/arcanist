@@ -20,7 +20,7 @@ final class ArcanistConsoleLintRenderer extends ArcanistLintRenderer {
   }
 
   public function renderResultCode($result_code) {
-    if ($result_code == ArcanistLintWorkflow::RESULT_OKAY) {
+    if ($result_code == ArcanistLintExecutor::RESULT_OKAY) {
       $view = new PhutilConsoleInfo(
         pht('OKAY'),
         pht('No lint messages.'));

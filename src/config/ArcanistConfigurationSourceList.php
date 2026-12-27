@@ -126,6 +126,9 @@ final class ArcanistConfigurationSourceList
     return $this;
   }
 
+  /**
+   * @return array<ArcanistConfigOption>
+   */
   public function getConfigOptions() {
     if ($this->configOptions === null) {
       throw new PhutilInvalidStateException('setConfigOptions');

@@ -7,7 +7,7 @@ abstract class ArcanistWorkingCopy
   private $workingDirectory;
   private $repositoryAPI;
 
-  public static function newFromWorkingDirectory($path) {
+  public static function newFromWorkingDirectory($path): self {
     $working_types = id(new PhutilClassMapQuery())
       ->setAncestorClass(__CLASS__)
       // Continue on failure so that `arc liberate` can still run
@@ -122,7 +122,7 @@ abstract class ArcanistWorkingCopy
     return last($candidates);
   }
 
-  final public function getRepositoryAPI() {
+  final public function getRepositoryAPI(): ArcanistRepositoryAPI {
     if (!$this->repositoryAPI) {
       $this->repositoryAPI = $this->newRepositoryAPI();
     }

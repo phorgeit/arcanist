@@ -30,6 +30,14 @@ abstract class ArcanistLintRenderer extends Phobject {
     return false;
   }
 
+  public function promptForPatch(
+    ArcanistLintResult $result,
+    $old_path,
+    $new_path) {
+
+    return false;
+  }
+
   public function willRenderResults() {
     return null;
   }
@@ -42,7 +50,7 @@ abstract class ArcanistLintRenderer extends Phobject {
     return null;
   }
 
-  public function handleException(Exception $ex) {
+  public function handleException(Throwable $ex) {
     throw $ex;
   }
 
