@@ -17,13 +17,11 @@ final class PhutilHTMLParser extends Phobject {
       $c = $corpus[$ii];
 
       if ($in_tag && ($c === '>')) {
-        if ($segment_pos !== null) {
-          $segments[] = array(
-            'tag' => $in_tag,
-            'pos' => $segment_pos,
-            'end' => $ii + 1,
-          );
-        }
+        $segments[] = array(
+          'tag' => $in_tag,
+          'pos' => $segment_pos,
+          'end' => $ii + 1,
+        );
 
         $segment_pos = $ii + 1;
         $in_tag = false;
